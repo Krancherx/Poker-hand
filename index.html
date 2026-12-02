@@ -19,7 +19,7 @@
 :root{
   --bg:#0e1311;--surface:#171e1a;--raise:#212b25;--line:#2b3730;
   --fg:#e9eeea;--muted:#8d9b93;
-  --accent:#e2b04a;--accent-ink:#1a1405;
+  --accent:#e2b04a;--suit-red:#f08a7a;--accent-ink:#1a1405;
   --win:#5fcf9f;--loss:#ee7466;
   --display:'Space Grotesk',system-ui,-apple-system,sans-serif;
   --body:'Inter',system-ui,-apple-system,sans-serif;
@@ -117,6 +117,31 @@ h2{font:700 13px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
 .bar-row .v small{display:block;color:var(--muted);font-size:11px}
 .csv{width:100%;min-height:140px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--fg)}
 
+.more{width:100%;min-height:44px;color:var(--accent);border-style:dashed}
+.board{display:flex;gap:8px}
+.bslot{flex:none;width:52px;height:72px;padding:0;font:700 22px/1 var(--display);border-radius:10px;background:var(--raise);border:1px dashed var(--line)}
+.bslot.filled{border-style:solid}
+.bslot.act{outline:2px solid var(--accent);outline-offset:2px}
+.bslot.gap{margin-left:10px}
+.branks{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;margin-top:10px}
+.branks button{padding:0;font:600 18px/1 var(--display);min-height:44px}
+.suits{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
+.suits button{font-size:26px;line-height:1;padding:0}
+.sr{color:var(--suit-red)}.sb{color:var(--fg)}
+.hint{color:var(--muted);font-size:12px;margin:10px 0 0}
+.bclear{margin-top:8px;min-height:36px;font-size:13px;color:var(--muted);width:100%}
+.streets{display:flex;flex-direction:column;gap:12px}
+.street{display:flex;flex-direction:column;gap:6px}
+.street .sl{font-weight:600;font-size:13px;color:var(--muted)}
+.acts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.acts button{min-height:42px;padding:0;font-size:13px;font-weight:600}
+.inv{color:var(--muted);font-size:13px;margin-top:10px}
+.inv b{color:var(--fg)}
+.item .det{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.4}
+.item .meta .det span{display:inline;overflow:visible;text-overflow:clip;white-space:normal}
+.item .det .sb{color:var(--fg)}
+.item .det .sr{color:var(--suit-red)}
+.combo .seg button{min-width:0;padding:0 6px;font-size:13px;white-space:nowrap}
 nav{
   position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
   padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
@@ -160,7 +185,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
   var state=load();
   function persist(){mem=state;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 
-  var ui={r1:null,r2:null,suited:false,sign:1,amt:'',note:'',tab:'hand',scope:'cur',del:null,csv:''};
+  var ui={r1:null,r2:null,suited:false,sign:1,amt:'',note:'',tab:'hand',scope:'cur',del:null,csv:'',more:false,board:[null,null,null,null,null],bslot:0,pr:null,ps:null,acts:{}};
 
   function $(s){return document.querySelector(s);}
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -214,8 +239,8 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
       '<button class="slot'+(ui.r2!==null?' filled':'')+'" data-act="slot" data-n="2" aria-label="Вторая карта">'+(ui.r2||'')+'</button>'+
       '<div class="combo"><div class="name num">'+(hs||'')+'</div>';
     if(both&&!pair){
-      h+='<div class="seg"><button data-act="suit" data-v="s" class="'+(ui.suited?'on':'')+'">Одномастные</button>'+
-         '<button data-act="suit" data-v="o" class="'+(!ui.suited?'on':'')+'">Разномастные</button></div>';
+      h+='<div class="seg"><button data-act="suit" data-v="s" class="'+(ui.suited?'on':'')+'">Одномаст.</button>'+
+         '<button data-act="suit" data-v="o" class="'+(!ui.suited?'on':'')+'">Разномаст.</button></div>';
     }
     h+='</div></div>';
     h+='<div class="ranks" style="margin-top:10px">';
@@ -228,6 +253,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
        '<button data-act="six" data-v="1" class="'+(state.six?'on':'')+'">6</button>'+
        '<button data-act="six" data-v="0" class="'+(!state.six?'on':'')+'">7–9</button></div></div></section>';
 
+    h+=detailHTML();
     h+='<section class="result"><h2>Итог руки</h2>'+
        '<div class="seg"><button data-act="sign" data-v="1" class="'+(ui.sign>0?'on':'')+'">Выиграл</button>'+
        '<button data-act="sign" data-v="-1" class="'+(ui.sign<0?'on':'')+'">Проиграл</button></div>'+
@@ -238,6 +264,80 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
     return h;
   }
 
+  var SYM={s:'\u2660',h:'\u2665',d:'\u2666',c:'\u2663'};
+  var SUITS=['s','h','d','c'];
+  var SLOTN=['Флоп 1','Флоп 2','Флоп 3','Тёрн','Ривер'];
+  var STREETS=[['pre','Префлоп','Преф'],['flop','Флоп','Флоп'],['turn','Тёрн','Тёрн'],['river','Ривер','Ривер']];
+  var ACTS=[['fold','Фолд'],['check','Чек'],['call','Колл'],['bet','Бет'],['raise','Рейз']];
+  var ACTN={fold:'фолд',check:'чек',call:'колл',bet:'бет',raise:'рейз'};
+  function needAmt(a){return a==='call'||a==='bet'||a==='raise';}
+  function cardHTML(c){return '<span class="'+(c.charAt(1)==='h'||c.charAt(1)==='d'?'sr':'sb')+'">'+c.charAt(0)+SYM[c.charAt(1)]+'</span>';}
+  function boardStr(){return ui.board.filter(Boolean).join(' ');}
+  function actsObj(){
+    var o={};
+    STREETS.forEach(function(s){
+      var x=ui.acts[s[0]];
+      if(x&&x.a)o[s[0]]={a:x.a,v:needAmt(x.a)?(parseInt(x.v,10)||0):0};
+    });
+    return o;
+  }
+  function streetText(a,k){
+    var x=a&&a[k];if(!x)return '';
+    return ACTN[x.a]+(x.v?' '+x.v.toLocaleString('ru-RU'):'');
+  }
+  function actText(a){
+    if(!a)return '';
+    return STREETS.filter(function(s){return a[s[0]];}).map(function(s){return s[2]+' '+streetText(a,s[0]);}).join(' · ');
+  }
+  function detLine(x){
+    var p=[];
+    if(x.b)p.push(x.b.split(' ').map(cardHTML).join(' '));
+    var t=actText(x.a);if(t)p.push(esc(t));
+    return p.length?'<div class="det">'+p.join(' · ')+'</div>':'';
+  }
+  function nextSlot(){
+    var i;
+    for(i=ui.bslot+1;i<5;i++)if(!ui.board[i])return i;
+    for(i=0;i<=ui.bslot;i++)if(!ui.board[i])return i;
+    return ui.bslot;
+  }
+  function tryCommit(){
+    if(!ui.pr||!ui.ps)return;
+    var c=ui.pr+ui.ps;
+    if(ui.board.indexOf(c)>=0&&ui.board[ui.bslot]!==c){toast('Эта карта уже на борде');ui.pr=null;ui.ps=null;return;}
+    ui.board[ui.bslot]=c;ui.pr=null;ui.ps=null;ui.bslot=nextSlot();
+  }
+  function resetDetail(){ui.board=[null,null,null,null,null];ui.bslot=0;ui.pr=null;ui.ps=null;ui.acts={};}
+  function detailHTML(){
+    var h='<section><button class="more" data-act="more" aria-expanded="'+ui.more+'">'+(ui.more?'Скрыть борд и ставки':'Борд и ставки')+'</button>';
+    if(!ui.more)return h+'</section>';
+    h+='<h2 style="margin:16px 0 10px">Борд</h2><div class="board">';
+    for(var i=0;i<5;i++){
+      var c=ui.board[i];
+      h+='<button class="bslot'+(c?' filled':'')+(ui.bslot===i?' act':'')+(i===3?' gap':'')+'" data-act="bslot" data-i="'+i+'" aria-label="'+SLOTN[i]+'">'+(c?cardHTML(c):'')+'</button>';
+    }
+    h+='</div><div class="hint">Сейчас выбрано: '+SLOTN[ui.bslot]+'. Нажмите ранг и масть.</div><div class="branks">';
+    RANKS.forEach(function(r){h+='<button data-act="brank" data-r="'+r+'" class="'+(ui.pr===r?'on':'')+'">'+r+'</button>';});
+    h+='</div><div class="suits">';
+    SUITS.forEach(function(x){h+='<button data-act="bsuit" data-s="'+x+'" class="'+(x==='h'||x==='d'?'sr':'sb')+(ui.ps===x?' on':'')+'" aria-label="Масть">'+SYM[x]+'</button>';});
+    h+='</div>';
+    if(boardStr())h+='<button class="bclear" data-act="bclear">Очистить борд</button>';
+    h+='<h2 style="margin:16px 0 10px">Ставки по улицам</h2><div class="streets">';
+    var inv=0;
+    STREETS.forEach(function(st){
+      var x=ui.acts[st[0]]||{a:null,v:''};
+      if(needAmt(x.a))inv+=parseInt(x.v,10)||0;
+      h+='<div class="street"><div class="sl">'+st[1]+'</div><div class="acts">';
+      ACTS.forEach(function(a){h+='<button data-act="act" data-st="'+st[0]+'" data-v="'+a[0]+'" class="'+(x.a===a[0]?'on':'')+'">'+a[1]+'</button>';});
+      h+='</div>';
+      if(needAmt(x.a))h+='<input id="act-'+st[0]+'" inputmode="numeric" pattern="[0-9]*" placeholder="Ваша сумма на этой улице, \u20bd" value="'+esc(x.v)+'" aria-label="Сумма: '+st[1]+'">';
+      h+='</div>';
+    });
+    h+='</div>';
+    if(inv>0)h+='<div class="inv">Вложено в руку: <b>'+inv.toLocaleString('ru-RU')+'\u00a0\u20bd</b></div>';
+    return h+'</section>';
+  }
+
   function logHTML(){
     var hs=scoped().slice().sort(function(a,b){return b.t-a.t;});
     var h=scopeHTML();
@@ -246,7 +346,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
     hs.forEach(function(x){
       var sure=ui.del===x.id;
       h+='<li class="item"><div class="cards num">'+esc(x.c)+'</div>'+
-        '<div class="meta"><b>'+esc(x.p)+'</b><span>'+when(x.t)+(x.n?' · '+esc(x.n):'')+'</span></div>'+
+        '<div class="meta"><b>'+esc(x.p)+'</b><span>'+when(x.t)+(x.n?' · '+esc(x.n):'')+'</span>'+detLine(x)+'</div>'+
         '<div class="res '+cls(x.r)+'">'+fmt(x.r)+'</div>'+
         '<button class="x'+(sure?' sure':'')+'" data-act="del" data-id="'+x.id+'" aria-label="Удалить руку">'+(sure?'Точно?':'×')+'</button></li>';
     });
@@ -307,11 +407,11 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
 
   function csvText(){
     function q(s){return '"'+String(s).replace(/"/g,'""')+'"';}
-    var rows=[['дата','сессия','блайнды','карты','позиция','результат','заметка'].join(',')];
+    var rows=[['дата','сессия','блайнды','карты','позиция','результат','заметка','борд','префлоп','флоп','тёрн','ривер'].join(',')];
     state.hands.slice().sort(function(a,b){return a.t-b.t;}).forEach(function(h){
       var si=0,bl='';
       for(var i=0;i<state.sessions.length;i++)if(state.sessions[i].id===h.s){si=i+1;bl=state.sessions[i].blinds||'';}
-      rows.push([q(new Date(h.t).toISOString()),si,q(bl),h.c,h.p,h.r,q(h.n||'')].join(','));
+      rows.push([q(new Date(h.t).toISOString()),si,q(bl),h.c,h.p,h.r,q(h.n||''),q(h.b||''),q(streetText(h.a,'pre')),q(streetText(h.a,'flop')),q(streetText(h.a,'turn')),q(streetText(h.a,'river'))].join(','));
     });
     return rows.join('\n');
   }
@@ -334,12 +434,24 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
       persist();render();
     }else if(a==='sign'){ui.sign=parseInt(el.getAttribute('data-v'),10);render();}
     else if(a==='fold'){ui.amt='0';ui.sign=1;render();}
+    else if(a==='more'){ui.more=!ui.more;render();}
+    else if(a==='bslot'){ui.bslot=parseInt(el.getAttribute('data-i'),10);ui.pr=null;ui.ps=null;render();}
+    else if(a==='brank'){ui.pr=el.getAttribute('data-r');tryCommit();render();}
+    else if(a==='bsuit'){ui.ps=el.getAttribute('data-s');tryCommit();render();}
+    else if(a==='bclear'){ui.board=[null,null,null,null,null];ui.bslot=0;ui.pr=null;ui.ps=null;render();}
+    else if(a==='act'){
+      var st=el.getAttribute('data-st'),v=el.getAttribute('data-v'),cur=ui.acts[st]||{a:null,v:''};
+      ui.acts[st]={a:cur.a===v?null:v,v:cur.v};render();
+      if(needAmt(ui.acts[st].a)){var inp=$('#act-'+st);if(inp&&!inp.value)inp.focus();}
+    }
     else if(a==='save'){
       var c=handStr();if(!c||ui.amt==='')return;
-      state.hands.push({id:Date.now(),t:Date.now(),s:state.cur,c:c,p:state.pos,r:ui.sign*parseInt(ui.amt,10),n:ui.note.trim()});
+      var hand={id:Date.now(),t:Date.now(),s:state.cur,c:c,p:state.pos,r:ui.sign*parseInt(ui.amt,10),n:ui.note.trim()};
+      var bs=boardStr(),ao=actsObj();if(bs)hand.b=bs;if(Object.keys(ao).length)hand.a=ao;
+      state.hands.push(hand);
       var L=posList(),i=L.indexOf(state.pos);
       state.pos=L[(i-1+L.length)%L.length];
-      ui.r1=null;ui.r2=null;ui.suited=false;ui.amt='';ui.note='';ui.sign=1;
+      ui.r1=null;ui.r2=null;ui.suited=false;ui.amt='';ui.note='';ui.sign=1;resetDetail();
       persist();render();toast('Рука сохранена');
     }else if(a==='newsess'){
       var id=state.sessions.reduce(function(m,s){return Math.max(m,s.id);},0)+1;
@@ -371,7 +483,12 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
       var v=e.target.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');
       if(v!==e.target.value)e.target.value=v;
       ui.amt=v;updateSave();
-    }else if(id==='note'){ui.note=e.target.value;}
+    }else if(id==='note'){ui.note=e.target.value;
+    }else if(id.indexOf('act-')===0){
+      var k=id.slice(4),nv=e.target.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');
+      if(nv!==e.target.value)e.target.value=nv;
+      if(ui.acts[k])ui.acts[k].v=nv;
+    }
     else if(id==='blinds'){curSession().blinds=e.target.value;persist();}
   });
 
