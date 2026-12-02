@@ -1,0 +1,370 @@
+<title>Журнал рук</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: одна колонка до 480px, три вкладки (рука, история, статистика), нижняя навигация под большой палец. Тёмная тема по выбору: за столом экран не должен светить. */
+:root{
+  --bg:#0e1311;--surface:#171e1a;--raise:#212b25;--line:#2b3730;
+  --fg:#e9eeea;--muted:#8d9b93;
+  --accent:#e2b04a;--accent-ink:#1a1405;
+  --win:#5fcf9f;--loss:#ee7466;
+  --display:'Space Grotesk',system-ui,-apple-system,sans-serif;
+  --body:'Inter',system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+body{
+  background:var(--bg);color:var(--fg);font:15px/1.4 var(--body);
+  padding-block:12px 104px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  -webkit-text-size-adjust:100%;
+}
+.wrap{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+button,input{font:inherit;color:inherit}
+button{
+  background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  min-height:48px;padding:0 12px;cursor:pointer;touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+input{
+  background:var(--surface);border:1px solid var(--line);border-radius:10px;
+  min-height:48px;padding:0 12px;width:100%;min-width:0;
+}
+input::placeholder{color:var(--muted)}
+h2{font:700 13px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.num{font-family:var(--display);font-variant-numeric:tabular-nums}
+.win{color:var(--win)}.loss{color:var(--loss)}.zero{color:var(--muted)}
+
+.head{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px}
+.head-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.head-top small{color:var(--muted);display:block;margin-bottom:2px}
+.head-top .big{font-size:28px;font-weight:700;line-height:1}
+.head-row{display:flex;gap:8px}
+.head-row input{flex:1}
+.head-row button{flex:none}
+
+.slots{display:flex;gap:10px;align-items:stretch}
+.slot{
+  flex:none;width:72px;height:96px;border-radius:12px;background:var(--raise);
+  border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;
+  font:700 44px/1 var(--display);padding:0;
+}
+.slot.filled{border-style:solid;border-color:var(--accent)}
+.combo{flex:1;display:flex;flex-direction:column;justify-content:center;gap:8px;min-width:0}
+.combo .name{font:700 30px/1 var(--display);min-height:30px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1}
+.ranks{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.ranks button{padding:0;font:600 20px/1 var(--display)}
+.pos{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pos button{font-weight:600;letter-spacing:.02em}
+.result{display:flex;flex-direction:column;gap:8px}
+.result .amt-row{display:flex;gap:8px}
+.result .amt-row input{font:600 20px/1 var(--display)}
+.result .amt-row button{flex:none}
+.save{width:100%;min-height:56px;font:700 17px/1 var(--display);background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.save:disabled{background:var(--surface);color:var(--muted);border-color:var(--line)}
+.small-toggle{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--muted);font-size:13px}
+.small-toggle .seg{width:150px}
+.small-toggle button{min-height:36px;font-size:13px}
+
+.scope{display:flex;gap:8px}
+.scope button{flex:1;min-height:40px}
+.list{display:flex;flex-direction:column;gap:8px;padding:0;margin:0;list-style:none}
+.item{
+  display:grid;grid-template-columns:auto 1fr auto auto;align-items:center;gap:12px;
+  background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+}
+.item .cards{font:700 22px/1 var(--display);min-width:56px}
+.item .meta{min-width:0}
+.item .meta b{font-weight:600}
+.item .meta span{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .res{font:700 17px/1 var(--display);text-align:right;white-space:nowrap}
+.item .x{min-height:40px;min-width:40px;padding:0 8px;color:var(--muted);background:transparent;border-color:transparent}
+.item .x.sure{color:var(--loss);border-color:var(--loss)}
+.empty{color:var(--muted);text-align:center;padding:32px 8px;border:1px dashed var(--line);border-radius:12px}
+
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.tile small{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}
+.tile .num{font-size:20px;font-weight:700;white-space:nowrap}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar-row{display:grid;grid-template-columns:48px 1fr auto;gap:10px;align-items:center}
+.bar-row .pn{font-weight:600}
+.bar-row .track{height:10px;background:var(--raise);border-radius:5px;overflow:hidden}
+.bar-row .fill{height:100%;border-radius:5px}
+.bar-row .fill.w{background:var(--win)}.bar-row .fill.l{background:var(--loss)}
+.bar-row .v{text-align:right;min-width:92px}
+.bar-row .v small{display:block;color:var(--muted);font-size:11px}
+.csv{width:100%;min-height:140px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px;font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--fg)}
+
+nav{
+  position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
+  padding:8px max(16px,env(safe-area-inset-right,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+}
+nav .in{max-width:480px;margin:0 auto;display:flex;gap:8px}
+nav a{
+  flex:1;text-align:center;text-decoration:none;color:var(--muted);
+  padding:12px 0;border-radius:10px;font-weight:600;border:1px solid transparent;
+}
+nav a.on{color:var(--accent-ink);background:var(--accent)}
+.toast{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));
+  background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:20px;font-weight:600;
+  opacity:0;pointer-events:none;transition:opacity .2s;white-space:nowrap;
+}
+.toast.show{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+
+<div class="wrap" id="app"></div>
+<nav aria-label="Разделы"><div class="in">
+  <a href="#hand" data-tab="hand">Рука</a>
+  <a href="#log" data-tab="log">История</a>
+  <a href="#stats" data-tab="stats">Итоги</a>
+</div></nav>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function(){
+  var KEY='pokerlog.v1', RANKS=['A','K','Q','J','T','9','8','7','6','5','4','3','2'];
+  var ALL_POS=['UTG','MP','HJ','CO','BTN','SB','BB'];
+  var mem=null;
+
+  function fresh(){return {hands:[],sessions:[{id:1,t:Date.now(),blinds:''}],cur:1,pos:'BTN',six:true};}
+  function load(){
+    try{var r=localStorage.getItem(KEY);if(r){var o=JSON.parse(r);if(o&&o.hands&&o.sessions)return o;}}catch(e){}
+    return mem||fresh();
+  }
+  var state=load();
+  function persist(){mem=state;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+
+  var ui={r1:null,r2:null,suited:false,sign:1,amt:'',note:'',tab:'hand',scope:'cur',del:null,csv:''};
+
+  function $(s){return document.querySelector(s);}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function fmt(n){
+    var s=n>0?'+':n<0?'−':'';
+    return s+Math.abs(n).toLocaleString('ru-RU')+' ₽';
+  }
+  function cls(n){return n>0?'win':n<0?'loss':'zero';}
+  function when(t){
+    return new Date(t).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  }
+  function posList(){return state.six?['UTG','HJ','CO','BTN','SB','BB']:ALL_POS.slice();}
+  if(posList().indexOf(state.pos)<0)state.pos='UTG';
+
+  function handStr(){
+    if(ui.r1===null||ui.r2===null)return '';
+    if(ui.r1===ui.r2)return ui.r1+ui.r2;
+    var a=RANKS.indexOf(ui.r1),b=RANKS.indexOf(ui.r2);
+    var hi=a<b?ui.r1:ui.r2,lo=a<b?ui.r2:ui.r1;
+    return hi+lo+(ui.suited?'s':'o');
+  }
+  function curSession(){
+    for(var i=0;i<state.sessions.length;i++)if(state.sessions[i].id===state.cur)return state.sessions[i];
+    return state.sessions[state.sessions.length-1];
+  }
+  function scoped(){
+    return ui.scope==='cur'?state.hands.filter(function(h){return h.s===state.cur;}):state.hands.slice();
+  }
+  function sum(arr){return arr.reduce(function(a,h){return a+h.r;},0);}
+
+  function headHTML(){
+    var s=curSession(),hs=state.hands.filter(function(h){return h.s===s.id;}),net=sum(hs);
+    var idx=state.sessions.indexOf(s)+1;
+    return '<div class="head">'+
+      '<div class="head-top"><div><small>Сессия '+idx+' · '+hs.length+' '+plural(hs.length)+'</small>'+
+      '<div class="num big '+cls(net)+'">'+fmt(net)+'</div></div></div>'+
+      '<div class="head-row"><input id="blinds" inputmode="text" placeholder="Блайнды, например 50/100" value="'+esc(s.blinds||'')+'" aria-label="Блайнды">'+
+      '<button data-act="newsess">Новая сессия</button></div></div>';
+  }
+  function plural(n){
+    var m=n%10,c=n%100;
+    if(m===1&&c!==11)return 'рука';
+    if(m>=2&&m<=4&&(c<12||c>14))return 'руки';
+    return 'рук';
+  }
+
+  function handHTML(){
+    var hs=handStr(),pair=ui.r1!==null&&ui.r1===ui.r2,both=ui.r1!==null&&ui.r2!==null;
+    var h='<section><h2>Карты</h2><div class="slots">'+
+      '<button class="slot'+(ui.r1!==null?' filled':'')+'" data-act="slot" data-n="1" aria-label="Первая карта">'+(ui.r1||'')+'</button>'+
+      '<button class="slot'+(ui.r2!==null?' filled':'')+'" data-act="slot" data-n="2" aria-label="Вторая карта">'+(ui.r2||'')+'</button>'+
+      '<div class="combo"><div class="name num">'+(hs||'')+'</div>';
+    if(both&&!pair){
+      h+='<div class="seg"><button data-act="suit" data-v="s" class="'+(ui.suited?'on':'')+'">Одномастные</button>'+
+         '<button data-act="suit" data-v="o" class="'+(!ui.suited?'on':'')+'">Разномастные</button></div>';
+    }
+    h+='</div></div>';
+    h+='<div class="ranks" style="margin-top:10px">';
+    RANKS.forEach(function(r){h+='<button data-act="rank" data-r="'+r+'">'+r+'</button>';});
+    h+='</div></section>';
+
+    h+='<section><h2>Позиция</h2><div class="pos">';
+    posList().forEach(function(p){h+='<button data-act="pos" data-p="'+p+'" class="'+(p===state.pos?'on':'')+'">'+p+'</button>';});
+    h+='</div><div class="small-toggle" style="margin-top:10px"><span>Игроков за столом</span><div class="seg">'+
+       '<button data-act="six" data-v="1" class="'+(state.six?'on':'')+'">6</button>'+
+       '<button data-act="six" data-v="0" class="'+(!state.six?'on':'')+'">7–9</button></div></div></section>';
+
+    h+='<section class="result"><h2>Итог руки</h2>'+
+       '<div class="seg"><button data-act="sign" data-v="1" class="'+(ui.sign>0?'on':'')+'">Выиграл</button>'+
+       '<button data-act="sign" data-v="-1" class="'+(ui.sign<0?'on':'')+'">Проиграл</button></div>'+
+       '<div class="amt-row"><input id="amt" inputmode="numeric" pattern="[0-9]*" placeholder="Сумма, ₽" value="'+esc(ui.amt)+'" aria-label="Сумма в рублях">'+
+       '<button data-act="fold">Фолд</button></div>'+
+       '<input id="note" placeholder="Заметка (необязательно)" value="'+esc(ui.note)+'" aria-label="Заметка"></section>';
+    h+='<button class="save" id="save" data-act="save">Сохранить руку</button>';
+    return h;
+  }
+
+  function logHTML(){
+    var hs=scoped().slice().sort(function(a,b){return b.t-a.t;});
+    var h=scopeHTML();
+    if(!hs.length)return h+'<div class="empty">Пока нет рук. Запишите первую на вкладке «Рука».</div>';
+    h+='<ul class="list">';
+    hs.forEach(function(x){
+      var sure=ui.del===x.id;
+      h+='<li class="item"><div class="cards num">'+esc(x.c)+'</div>'+
+        '<div class="meta"><b>'+esc(x.p)+'</b><span>'+when(x.t)+(x.n?' · '+esc(x.n):'')+'</span></div>'+
+        '<div class="res '+cls(x.r)+'">'+fmt(x.r)+'</div>'+
+        '<button class="x'+(sure?' sure':'')+'" data-act="del" data-id="'+x.id+'" aria-label="Удалить руку">'+(sure?'Точно?':'×')+'</button></li>';
+    });
+    return h+'</ul>';
+  }
+
+  function scopeHTML(){
+    return '<div class="scope"><button data-act="scope" data-v="cur" class="'+(ui.scope==='cur'?'on':'')+'">Эта сессия</button>'+
+           '<button data-act="scope" data-v="all" class="'+(ui.scope==='all'?'on':'')+'">Все руки</button></div>';
+  }
+
+  function statsHTML(){
+    var hs=scoped(),h=scopeHTML();
+    if(!hs.length)return h+'<div class="empty">Статистика появится после первых записанных рук.</div>';
+    var net=sum(hs),wins=hs.filter(function(x){return x.r>0;}).length,avg=Math.round(net/hs.length);
+    h+='<div class="tiles">'+
+      '<div class="tile"><small>Итого</small><div class="num '+cls(net)+'">'+fmt(net)+'</div></div>'+
+      '<div class="tile"><small>Рук</small><div class="num">'+hs.length+'</div></div>'+
+      '<div class="tile"><small>Выиграно</small><div class="num">'+Math.round(wins/hs.length*100)+'%</div></div></div>';
+    h+='<section><h2>По позициям</h2><div class="bars">';
+    var rows=ALL_POS.map(function(p){
+      var a=hs.filter(function(x){return x.p===p;});
+      return {p:p,n:a.length,net:sum(a)};
+    }).filter(function(r){return r.n>0;});
+    var max=Math.max.apply(null,rows.map(function(r){return Math.abs(r.net);}).concat([1]));
+    rows.forEach(function(r){
+      h+='<div class="bar-row"><span class="pn">'+r.p+'</span>'+
+        '<div class="track"><div class="fill '+(r.net>=0?'w':'l')+'" style="width:'+Math.max(r.net===0?0:4,Math.round(Math.abs(r.net)/max*100))+'%"></div></div>'+
+        '<div class="v"><span class="num '+cls(r.net)+'">'+fmt(r.net)+'</span><small>'+r.n+' '+plural(r.n)+', '+fmt(Math.round(r.net/r.n))+' за руку</small></div></div>';
+    });
+    h+='</div></section>';
+    h+='<section><h2>Данные</h2><button data-act="copy" style="width:100%">Скопировать все руки (CSV)</button>';
+    if(ui.csv)h+='<textarea class="csv" id="csvbox" readonly style="margin-top:10px">'+esc(ui.csv)+'</textarea>';
+    h+='<p style="color:var(--muted);font-size:12px;margin:10px 0 0">Данные хранятся в этом браузере. Периодически копируйте CSV и сохраняйте в заметки.</p></section>';
+    return h;
+  }
+
+  function render(){
+    var v=ui.tab,body=v==='log'?logHTML():v==='stats'?statsHTML():handHTML();
+    $('#app').innerHTML=(v==='hand'||v==='log'?headHTML():'')+body;
+    var tabs=document.querySelectorAll('nav a');
+    for(var i=0;i<tabs.length;i++)tabs[i].classList.toggle('on',tabs[i].getAttribute('data-tab')===v);
+    markRanks();updateSave();
+  }
+  function markRanks(){
+    if(ui.tab!=='hand')return;
+    var b=document.querySelectorAll('.ranks button');
+    for(var i=0;i<b.length;i++){var r=b[i].getAttribute('data-r');b[i].classList.toggle('on',r===ui.r1||r===ui.r2);}
+  }
+  function updateSave(){
+    var s=$('#save');if(s)s.disabled=!(handStr()&&ui.amt!=='');
+  }
+  var tt;
+  function toast(m){
+    var t=$('#toast');t.textContent=m;t.classList.add('show');
+    clearTimeout(tt);tt=setTimeout(function(){t.classList.remove('show');},1400);
+  }
+
+  function csvText(){
+    function q(s){return '"'+String(s).replace(/"/g,'""')+'"';}
+    var rows=[['дата','сессия','блайнды','карты','позиция','результат','заметка'].join(',')];
+    state.hands.slice().sort(function(a,b){return a.t-b.t;}).forEach(function(h){
+      var si=0,bl='';
+      for(var i=0;i<state.sessions.length;i++)if(state.sessions[i].id===h.s){si=i+1;bl=state.sessions[i].blinds||'';}
+      rows.push([q(new Date(h.t).toISOString()),si,q(bl),h.c,h.p,h.r,q(h.n||'')].join(','));
+    });
+    return rows.join('\n');
+  }
+
+  document.addEventListener('click',function(e){
+    var el=e.target.closest('[data-act]');if(!el)return;
+    var a=el.getAttribute('data-act');
+    if(a==='rank'){
+      var r=el.getAttribute('data-r');
+      if(ui.r1===null)ui.r1=r;else if(ui.r2===null)ui.r2=r;else{ui.r1=r;ui.r2=null;}
+      render();
+    }else if(a==='slot'){
+      if(el.getAttribute('data-n')==='1'){ui.r1=ui.r2;ui.r2=null;}else ui.r2=null;
+      render();
+    }else if(a==='suit'){ui.suited=el.getAttribute('data-v')==='s';render();}
+    else if(a==='pos'){state.pos=el.getAttribute('data-p');persist();render();}
+    else if(a==='six'){
+      state.six=el.getAttribute('data-v')==='1';
+      if(posList().indexOf(state.pos)<0)state.pos='UTG';
+      persist();render();
+    }else if(a==='sign'){ui.sign=parseInt(el.getAttribute('data-v'),10);render();}
+    else if(a==='fold'){ui.amt='0';ui.sign=1;render();}
+    else if(a==='save'){
+      var c=handStr();if(!c||ui.amt==='')return;
+      state.hands.push({id:Date.now(),t:Date.now(),s:state.cur,c:c,p:state.pos,r:ui.sign*parseInt(ui.amt,10),n:ui.note.trim()});
+      var L=posList(),i=L.indexOf(state.pos);
+      state.pos=L[(i-1+L.length)%L.length];
+      ui.r1=null;ui.r2=null;ui.suited=false;ui.amt='';ui.note='';ui.sign=1;
+      persist();render();toast('Рука сохранена');
+    }else if(a==='newsess'){
+      var id=state.sessions.reduce(function(m,s){return Math.max(m,s.id);},0)+1;
+      var prev=curSession();
+      state.sessions.push({id:id,t:Date.now(),blinds:prev.blinds||''});
+      state.cur=id;persist();render();toast('Новая сессия');
+    }else if(a==='scope'){ui.scope=el.getAttribute('data-v');ui.del=null;ui.csv='';render();}
+    else if(a==='del'){
+      var did=parseInt(el.getAttribute('data-id'),10);
+      if(ui.del===did){
+        state.hands=state.hands.filter(function(h){return h.id!==did;});
+        ui.del=null;persist();render();
+      }else{
+        ui.del=did;render();
+        setTimeout(function(){if(ui.del===did){ui.del=null;if(ui.tab==='log')render();}},3000);
+      }
+    }else if(a==='copy'){
+      var text=csvText();
+      var fallback=function(){ui.csv=text;render();var b=$('#csvbox');if(b){b.focus();b.select();}};
+      try{
+        navigator.clipboard.writeText(text).then(function(){toast('CSV скопирован');},fallback);
+      }catch(err){fallback();}
+    }
+  });
+
+  document.addEventListener('input',function(e){
+    var id=e.target.id;
+    if(id==='amt'){
+      var v=e.target.value.replace(/\D/g,'').replace(/^0+(?=\d)/,'');
+      if(v!==e.target.value)e.target.value=v;
+      ui.amt=v;updateSave();
+    }else if(id==='note'){ui.note=e.target.value;}
+    else if(id==='blinds'){curSession().blinds=e.target.value;persist();}
+  });
+
+  function route(){
+    var t=location.hash.slice(1);
+    ui.tab=(t==='log'||t==='stats')?t:'hand';
+    ui.del=null;
+    render();
+  }
+  window.addEventListener('hashchange',route);
+  route();
+})();
+</script>
