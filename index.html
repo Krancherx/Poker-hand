@@ -151,7 +151,7 @@ h2{font:700 13px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
 .opos{display:flex;flex-wrap:wrap;gap:6px}
 .opos button{flex:1 0 auto;min-height:40px;padding:0 12px;font-weight:600}
 .oacts{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
-.oacts button{min-height:42px;padding:0;font-size:13px;font-weight:600}
+.oacts button{min-height:42px;min-width:0;padding:0;font-size:12px;font-weight:600;white-space:nowrap}
 .orow{display:flex;gap:8px}
 .orow input{flex:1}
 .orow button{flex:none;background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
@@ -198,7 +198,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
   var state=load();
   function persist(){mem=state;try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
 
-  var ui={r1:null,r2:null,suited:false,sign:1,amt:'',note:'',tab:'hand',scope:'cur',del:null,csv:'',more:false,board:[null,null,null,null,null],bslot:0,pr:null,ps:null,acts:{},opp:[],oa:{p:null,a:null,v:''}};
+  var ui={r1:null,r2:null,suited:false,sign:1,amt:'',note:'',tab:'hand',scope:'cur',del:null,csv:'',more:false,board:[null,null,null,null,null],bslot:0,pr:null,ps:null,acts:{},opp:emptyOpp(),oa:{st:null,p:null,a:null,v:''}};
 
   function $(s){return document.querySelector(s);}
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -302,37 +302,54 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
     if(!a)return '';
     return STREETS.filter(function(s){return a[s[0]];}).map(function(s){return s[2]+' '+streetText(a,s[0]);}).join(' · ');
   }
-  var OACTS=[['fold','Фолд'],['check','Чек'],['call','Колл'],['raise','Рейз'],['allin','Олл-ин']];
-  var OACTN={fold:'фолд',check:'чек',call:'колл',raise:'рейз',allin:'олл-ин'};
-  function oNeed(a){return a==='call'||a==='raise'||a==='allin';}
+  var OACTS_PRE=[['fold','Фолд'],['check','Чек'],['call','Колл'],['raise','Рейз'],['allin','Олл-ин']];
+  var OACTS_POST=[['fold','Фолд'],['check','Чек'],['call','Колл'],['bet','Бет'],['raise','Рейз'],['allin','Олл-ин']];
+  var OACTN={fold:'фолд',check:'чек',call:'колл',bet:'бет',raise:'рейз',allin:'олл-ин'};
+  var ONAME={pre:'префлопе',flop:'флопе',turn:'тёрне',river:'ривере'};
+  function emptyOpp(){return {pre:[],flop:[],turn:[],river:[]};}
+  function oNeed(a){return a==='call'||a==='bet'||a==='raise'||a==='allin';}
   function oneOpp(o){return o.p+' '+OACTN[o.a]+(o.v?' '+o.v.toLocaleString('ru-RU'):'');}
+  function oppObj(o){return Array.isArray(o)?{pre:o}:(o||{});}
   function oppText(list,sep){return (list||[]).map(oneOpp).join(sep||', ');}
-  function oppClear(){ui.oa={p:null,a:null,v:''};}
-  function oppTry(){
-    if(ui.oa.p&&ui.oa.a==='fold'){ui.opp.push({p:ui.oa.p,a:'fold',v:0});oppClear();}
+  function oppLine(o){
+    var oo=oppObj(o);
+    var parts=STREETS.filter(function(s){return oo[s[0]]&&oo[s[0]].length;}).map(function(s){return s[2]+': '+oppText(oo[s[0]]);});
+    return parts.length?'Опп. '+parts.join('; '):'';
   }
-  function oppHTML(){
-    var h='<div class="opp"><div class="sl">Оппоненты на префлопе</div>';
-    if(ui.opp.length){
+  function oppSave(){
+    var o={},any=false;
+    STREETS.forEach(function(s){if(ui.opp[s[0]].length){o[s[0]]=ui.opp[s[0]].slice();any=true;}});
+    return any?o:null;
+  }
+  function oppClear(){ui.oa={st:ui.oa.st,p:null,a:null,v:''};}
+  function oppTry(){
+    if(ui.oa.st&&ui.oa.p&&(ui.oa.a==='fold'||ui.oa.a==='check')){ui.opp[ui.oa.st].push({p:ui.oa.p,a:ui.oa.a,v:0});oppClear();}
+  }
+  function oppSwitch(st){if(ui.oa.st!==st)ui.oa={st:st,p:null,a:null,v:''};}
+  function oppHTML(st){
+    var on=ui.oa.st===st,list=ui.opp[st];
+    var h='<div class="opp"><div class="sl">Оппоненты на '+ONAME[st]+'</div>';
+    if(list.length){
       h+='<div class="chips">';
-      ui.opp.forEach(function(o,i){h+='<button class="chip" data-act="odel" data-i="'+i+'" aria-label="Убрать: '+esc(oneOpp(o))+'">'+esc(oneOpp(o))+' \u00d7</button>';});
+      list.forEach(function(o,i){h+='<button class="chip" data-act="odel" data-st="'+st+'" data-i="'+i+'" aria-label="Убрать: '+esc(oneOpp(o))+'">'+esc(oneOpp(o))+' ×</button>';});
       h+='</div>';
     }
     h+='<div class="opos">';
     posList().filter(function(p){return p!==state.pos;}).forEach(function(p){
-      h+='<button data-act="opos" data-p="'+p+'" class="'+(ui.oa.p===p?'on':'')+'">'+p+'</button>';
+      h+='<button data-act="opos" data-st="'+st+'" data-p="'+p+'" class="'+(on&&ui.oa.p===p?'on':'')+'">'+p+'</button>';
     });
-    h+='</div><div class="oacts">';
-    OACTS.forEach(function(a){h+='<button data-act="oact" data-v="'+a[0]+'" class="'+(ui.oa.a===a[0]?'on':'')+'">'+a[1]+'</button>';});
+    var acts=st==='pre'?OACTS_PRE:OACTS_POST;
+    h+='</div><div class="oacts" style="grid-template-columns:repeat('+acts.length+',1fr)">';
+    acts.forEach(function(a){h+='<button data-act="oact" data-st="'+st+'" data-v="'+a[0]+'" class="'+(on&&ui.oa.a===a[0]?'on':'')+'">'+a[1]+'</button>';});
     h+='</div>';
-    if(oNeed(ui.oa.a))h+='<div class="orow"><input id="oamt" inputmode="numeric" pattern="[0-9]*" placeholder="Сумма, \u20bd" value="'+esc(ui.oa.v)+'" aria-label="Сумма оппонента"><button data-act="oadd">Добавить</button></div>';
+    if(on&&oNeed(ui.oa.a))h+='<div class="orow"><input id="oamt" inputmode="numeric" pattern="[0-9]*" placeholder="Сумма, ₽" value="'+esc(ui.oa.v)+'" aria-label="Сумма оппонента"><button data-act="oadd">Добавить</button></div>';
     return h+'</div>';
   }
   function detLine(x){
     var p=[];
     if(x.b)p.push(x.b.split(' ').map(cardHTML).join(' '));
     var t=actText(x.a);if(t)p.push(esc(t));
-    if(x.o&&x.o.length)p.push('Опп: '+esc(oppText(x.o)));
+    var ol=oppLine(x.o);if(ol)p.push(esc(ol));
     return p.length?'<div class="det">'+p.join(' · ')+'</div>':'';
   }
   function nextSlot(){
@@ -347,7 +364,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
     if(ui.board.indexOf(c)>=0&&ui.board[ui.bslot]!==c){toast('Эта карта уже на борде');ui.pr=null;ui.ps=null;return;}
     ui.board[ui.bslot]=c;ui.pr=null;ui.ps=null;ui.bslot=nextSlot();
   }
-  function resetDetail(){ui.board=[null,null,null,null,null];ui.bslot=0;ui.pr=null;ui.ps=null;ui.acts={};ui.opp=[];ui.oa={p:null,a:null,v:''};}
+  function resetDetail(){ui.board=[null,null,null,null,null];ui.bslot=0;ui.pr=null;ui.ps=null;ui.acts={};ui.opp=emptyOpp();ui.oa={st:null,p:null,a:null,v:''};}
   function detailHTML(){
     var h='<section><button class="more" data-act="more" aria-expanded="'+ui.more+'">'+(ui.more?'Скрыть борд и ставки':'Борд и ставки')+'</button>';
     if(!ui.more)return h+'</section>';
@@ -372,7 +389,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
       h+='</div>';
       if(needAmt(x.a))h+='<input id="act-'+st[0]+'" inputmode="numeric" pattern="[0-9]*" placeholder="Ваша сумма на этой улице, \u20bd" value="'+esc(x.v)+'" aria-label="Сумма: '+st[1]+'">';
       h+='</div>';
-      if(st[0]==='pre')h+=oppHTML();
+      h+=oppHTML(st[0]);
     });
     h+='</div>';
     if(inv>0)h+='<div class="inv">Вложено в руку: <b>'+inv.toLocaleString('ru-RU')+'\u00a0\u20bd</b></div>';
@@ -448,11 +465,11 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
 
   function csvText(){
     function q(s){return '"'+String(s).replace(/"/g,'""')+'"';}
-    var rows=[['дата','сессия','блайнды','карты','позиция','результат','заметка','борд','префлоп','флоп','тёрн','ривер','оппоненты префлоп'].join(',')];
+    var rows=[['дата','сессия','блайнды','карты','позиция','результат','заметка','борд','префлоп','флоп','тёрн','ривер','оппоненты префлоп','оппоненты флоп','оппоненты тёрн','оппоненты ривер'].join(',')];
     state.hands.slice().sort(function(a,b){return a.t-b.t;}).forEach(function(h){
       var si=0,bl='';
       for(var i=0;i<state.sessions.length;i++)if(state.sessions[i].id===h.s){si=i+1;bl=state.sessions[i].blinds||'';}
-      rows.push([q(new Date(h.t).toISOString()),si,q(bl),h.c,h.p,h.r,q(h.n||''),q(h.b||''),q(streetText(h.a,'pre')),q(streetText(h.a,'flop')),q(streetText(h.a,'turn')),q(streetText(h.a,'river')),q(oppText(h.o,'; '))].join(','));
+      rows.push([q(new Date(h.t).toISOString()),si,q(bl),h.c,h.p,h.r,q(h.n||''),q(h.b||''),q(streetText(h.a,'pre')),q(streetText(h.a,'flop')),q(streetText(h.a,'turn')),q(streetText(h.a,'river')),q(oppText(oppObj(h.o).pre,'; ')),q(oppText(oppObj(h.o).flop,'; ')),q(oppText(oppObj(h.o).turn,'; ')),q(oppText(oppObj(h.o).river,'; '))].join(','));
     });
     return rows.join('\n');
   }
@@ -479,9 +496,9 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
     else if(a==='bslot'){ui.bslot=parseInt(el.getAttribute('data-i'),10);ui.pr=null;ui.ps=null;render();}
     else if(a==='brank'){ui.pr=el.getAttribute('data-r');tryCommit();render();}
     else if(a==='bsuit'){ui.ps=el.getAttribute('data-s');tryCommit();render();}
-    else if(a==='opos'){var pp=el.getAttribute('data-p');ui.oa.p=ui.oa.p===pp?null:pp;oppTry();render();}
+    else if(a==='opos'){var pp=el.getAttribute('data-p');oppSwitch(el.getAttribute('data-st'));ui.oa.p=ui.oa.p===pp?null:pp;oppTry();render();}
     else if(a==='oact'){
-      var av=el.getAttribute('data-v');ui.oa.a=ui.oa.a===av?null:av;oppTry();render();
+      var av=el.getAttribute('data-v');oppSwitch(el.getAttribute('data-st'));ui.oa.a=ui.oa.a===av?null:av;oppTry();render();
       if(oNeed(ui.oa.a)){var oi=$('#oamt');if(oi&&!oi.value)oi.focus();}
     }
     else if(a==='oadd'){
@@ -489,9 +506,9 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
       if(!ui.oa.p){toast('Выберите позицию оппонента');}
       else if(!ui.oa.a){toast('Выберите действие');}
       else if(ui.oa.a!=='allin'&&!ov){toast('Укажите сумму');}
-      else{ui.opp.push({p:ui.oa.p,a:ui.oa.a,v:ov});oppClear();render();}
+      else{ui.opp[ui.oa.st].push({p:ui.oa.p,a:ui.oa.a,v:ov});oppClear();render();}
     }
-    else if(a==='odel'){ui.opp.splice(parseInt(el.getAttribute('data-i'),10),1);render();}
+    else if(a==='odel'){ui.opp[el.getAttribute('data-st')].splice(parseInt(el.getAttribute('data-i'),10),1);render();}
     else if(a==='bclear'){ui.board=[null,null,null,null,null];ui.bslot=0;ui.pr=null;ui.ps=null;render();}
     else if(a==='act'){
       var st=el.getAttribute('data-st'),v=el.getAttribute('data-v'),cur=ui.acts[st]||{a:null,v:''};
@@ -501,7 +518,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
     else if(a==='save'){
       var c=handStr();if(!c||ui.amt==='')return;
       var hand={id:Date.now(),t:Date.now(),s:state.cur,c:c,p:state.pos,r:ui.sign*parseInt(ui.amt,10),n:ui.note.trim()};
-      var bs=boardStr(),ao=actsObj();if(bs)hand.b=bs;if(Object.keys(ao).length)hand.a=ao;if(ui.opp.length)hand.o=ui.opp.slice();
+      var bs=boardStr(),ao=actsObj();if(bs)hand.b=bs;if(Object.keys(ao).length)hand.a=ao;var os=oppSave();if(os)hand.o=os;
       state.hands.push(hand);
       var L=posList(),i=L.indexOf(state.pos);
       state.pos=L[(i-1+L.length)%L.length];
