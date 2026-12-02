@@ -19,7 +19,7 @@
 :root{
   --bg:#0e1311;--surface:#171e1a;--raise:#212b25;--line:#2b3730;
   --fg:#e9eeea;--muted:#8d9b93;
-  --accent:#e2b04a;--suit-red:#f08a7a;--accent-ink:#1a1405;
+  --accent:#e2b04a;--c-h:#ff6b5e;--c-d:#5aa9ff;--c-c:#4fd18b;--c-s:#e9eeea;--accent-ink:#1a1405;
   --win:#5fcf9f;--loss:#ee7466;
   --display:'Space Grotesk',system-ui,-apple-system,sans-serif;
   --body:'Inter',system-ui,-apple-system,sans-serif;
@@ -127,7 +127,7 @@ h2{font:700 13px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
 .branks button{padding:0;font:600 18px/1 var(--display);min-height:44px}
 .suits{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px}
 .suits button{font-size:26px;line-height:1;padding:0}
-.sr{color:var(--suit-red)}.sb{color:var(--fg)}
+.su-h{color:var(--c-h)}.su-d{color:var(--c-d)}.su-c{color:var(--c-c)}.su-s{color:var(--c-s)}
 .hint{color:var(--muted);font-size:12px;margin:10px 0 0}
 .bclear{margin-top:8px;min-height:36px;font-size:13px;color:var(--muted);width:100%}
 .streets{display:flex;flex-direction:column;gap:12px}
@@ -139,8 +139,10 @@ h2{font:700 13px/1 var(--display);letter-spacing:.08em;text-transform:uppercase;
 .inv b{color:var(--fg)}
 .item .det{color:var(--muted);font-size:12px;margin-top:3px;line-height:1.4}
 .item .meta .det span{display:inline;overflow:visible;text-overflow:clip;white-space:normal}
-.item .det .sb{color:var(--fg)}
-.item .det .sr{color:var(--suit-red)}
+.item .det .su-h{color:var(--c-h)}
+.item .det .su-d{color:var(--c-d)}
+.item .det .su-c{color:var(--c-c)}
+.item .det .su-s{color:var(--c-s)}
 .combo .seg button{min-width:0;padding:0 6px;font-size:13px;white-space:nowrap}
 nav{
   position:fixed;left:0;right:0;bottom:0;background:var(--bg);border-top:1px solid var(--line);
@@ -271,7 +273,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
   var ACTS=[['fold','Фолд'],['check','Чек'],['call','Колл'],['bet','Бет'],['raise','Рейз']];
   var ACTN={fold:'фолд',check:'чек',call:'колл',bet:'бет',raise:'рейз'};
   function needAmt(a){return a==='call'||a==='bet'||a==='raise';}
-  function cardHTML(c){return '<span class="'+(c.charAt(1)==='h'||c.charAt(1)==='d'?'sr':'sb')+'">'+c.charAt(0)+SYM[c.charAt(1)]+'</span>';}
+  function cardHTML(c){return '<span class="su-'+c.charAt(1)+'">'+c.charAt(0)+SYM[c.charAt(1)]+'</span>';}
   function boardStr(){return ui.board.filter(Boolean).join(' ');}
   function actsObj(){
     var o={};
@@ -319,7 +321,7 @@ nav a.on{color:var(--accent-ink);background:var(--accent)}
     h+='</div><div class="hint">Сейчас выбрано: '+SLOTN[ui.bslot]+'. Нажмите ранг и масть.</div><div class="branks">';
     RANKS.forEach(function(r){h+='<button data-act="brank" data-r="'+r+'" class="'+(ui.pr===r?'on':'')+'">'+r+'</button>';});
     h+='</div><div class="suits">';
-    SUITS.forEach(function(x){h+='<button data-act="bsuit" data-s="'+x+'" class="'+(x==='h'||x==='d'?'sr':'sb')+(ui.ps===x?' on':'')+'" aria-label="Масть">'+SYM[x]+'</button>';});
+    SUITS.forEach(function(x){h+='<button data-act="bsuit" data-s="'+x+'" class="su-'+x+(ui.ps===x?' on':'')+'" aria-label="Масть">'+SYM[x]+'</button>';});
     h+='</div>';
     if(boardStr())h+='<button class="bclear" data-act="bclear">Очистить борд</button>';
     h+='<h2 style="margin:16px 0 10px">Ставки по улицам</h2><div class="streets">';
